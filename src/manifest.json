@@ -1,8 +1,8 @@
 {
   "package": "com.application.watch.evwords",
   "name": "Ev单词卡",
-  "versionName": "1.0.7",
-  "versionCode": 8,
+  "versionName": "1.0.8",
+  "versionCode": 9,
   "minPlatformVersion": 1050,
   "icon": "/logo.png",
   "deviceTypeList": [
