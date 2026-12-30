@@ -1,5 +1,6 @@
-<!-- Ev单词卡 高级版激活页（2026-12-30 升级高级版 05 新增）
-     入口：设置页「高级版」行。状态卡 + 路径卡（购买兑换码 → 子页 show 二维码）。
+<!-- Ev单词卡 高级版激活页（2026-12-30：真实兑换码校验 + app-auth 联网状态核验）
+     入口：设置页「高级版」行。显示本机设备 ID 后四位（兑换码按此绑定）、当前状态、联网核验结果；
+     路径：输入兑换码（18 位，本地解密校验后落盘，再联网对账）/ 购买兑换码（子页二维码）。
      字号只走四档：44 / 30 / 28 / 24。 -->
 <template>
   <div class="page" style="background-color: {{ theme.bg }}">
@@ -13,30 +14,56 @@
       </div>
     </div>
 
-    <text class="hint" style="color: {{ theme.textSecondary }}">当前：标准版</text>
+    <div class="status" style="background-color: {{ theme.cardLight }}">
+      <text class="st-t" style="color: {{ statusColor }}">{{ statusText }}</text>
+      <text class="st-d" style="color: {{ theme.textSecondary }}">{{ detailText }}</text>
+      <text class="st-d" style="color: {{ theme.textMuted }}">设备 ID：{{ deviceLast4 }}（兑换码绑定）</text>
+      <text class="st-d" style="color: {{ theme.textMuted }}">{{ checkText }}</text>
+    </div>
+
+    <div class="card" onclick="openRedeem" style="background-color: {{ theme.cardLight }}">
+      <text class="card-t" style="color: {{ theme.text }}">输入兑换码</text>
+      <text class="card-s" style="color: {{ theme.accent }}">18 位数字</text>
+    </div>
 
     <div class="card" onclick="openPurchase" style="background-color: {{ theme.cardLight }}">
       <text class="card-t" style="color: {{ theme.text }}">购买兑换码</text>
       <text class="card-s" style="color: {{ theme.accent }}">手机扫码付</text>
     </div>
-
-    <text class="tip" style="color: {{ theme.textMuted }}">激活方式见爱发电订单发货说明</text>
   </div>
 </template>
 
 <script>
 import router from '@system.router'
 import theme from '../../data/theme.js'
+import auth from '../../data/auth.js'
+import activationApi from '../../data/activation-api.js'
 
 // 产品ID 05 · Ev单词卡 高级版（详见 ev/app-auth/docs/高级版购买链接与产品ID映射.md）
 const PRODUCT_ID = '05'
 const ACTIVATION_GO_URL = 'https://app-auth.gudq.com/go/evwords'
 
+function fmtDate(ts) {
+  var d = new Date(Number(ts))
+  var m = String(d.getMonth() + 1)
+  if (m.length < 2) m = '0' + m
+  var day = String(d.getDate())
+  if (day.length < 2) day = '0' + day
+  return d.getFullYear() + '-' + m + '-' + day
+}
+
 export default {
   data: {
     productId: PRODUCT_ID,
     activationGoUrl: ACTIVATION_GO_URL,
-    theme: {}
+    theme: {},
+    statusText: '标准版',
+    statusColor: '',
+    detailText: '未激活，可背诵和查看错题',
+    deviceLast4: '----',
+    checkText: '',
+    _deviceId: '',
+    _checking: false
   },
 
   onInit() {
@@ -45,6 +72,8 @@ export default {
 
   onShow() {
     this.loadTheme()
+    this.loadDevice()
+    this.refresh()
   },
 
   loadTheme() {
@@ -54,8 +83,87 @@ export default {
     })
   },
 
+  loadDevice() {
+    const self = this
+    auth.getDeviceId(function (id) {
+      self._deviceId = String(id || '')
+      self.deviceLast4 = self._deviceId.slice(-4) || '----'
+    })
+  },
+
+  refresh() {
+    const self = this
+    auth.load(function (st) {
+      self.render(st)
+      // 已激活且有码：联网对账（服务端权威；连不上保留本地状态只标离线）
+      if (st.activated && st.code && !self._checking) {
+        self._checking = true
+        activationApi.checkStatus({ code: st.code, deviceId: self._deviceId || st.deviceId, productId: PRODUCT_ID }, function (r) {
+          self._checking = false
+          auth.reconcile(st, r, function (next) {
+            self.render(next)
+          })
+        })
+      }
+    })
+  },
+
+  render(st) {
+    const now = Date.now()
+    const valid = auth.isValid(st, now)
+    if (valid) {
+      this.statusText = '高级版'
+      this.statusColor = this.theme.accent || ''
+      if (st.permanent) {
+        this.detailText = '已永久激活'
+      } else if (st.expireAt) {
+        this.detailText = '有效期至 ' + fmtDate(st.expireAt)
+      } else {
+        this.detailText = '已激活'
+      }
+    } else if (st.activated && st.expireAt && Number(st.expireAt) <= now) {
+      this.statusText = '已过期'
+      this.statusColor = this.theme.textSecondary || ''
+      this.detailText = '高级版已于 ' + fmtDate(st.expireAt) + ' 到期'
+    } else if (st.activated && (st.lastCheckReason === 'not_found' || st.lastCheckReason === 'device_mismatch' || st.lastCheckReason === 'product_mismatch')) {
+      this.statusText = '标准版'
+      this.statusColor = ''
+      this.detailText = '联网核验未通过：' + this.reasonText(st.lastCheckReason)
+    } else {
+      this.statusText = '标准版'
+      this.statusColor = ''
+      this.detailText = '未激活，可背诵和查看错题'
+    }
+    if (st.activated && st.lastCheckAt) {
+      if (st.lastCheckOk) {
+        this.checkText = '已联网核验 · ' + fmtDate(st.lastCheckAt)
+      } else if (st.lastCheckReason === 'offline' || st.lastCheckReason === 'network' || st.lastCheckReason === 'timeout' || st.lastCheckReason === 'unsupported') {
+        this.checkText = '未联网核验（离线，沿用本地记录）'
+      } else if (st.lastCheckReason === 'expired') {
+        this.checkText = '联网核验：已过期'
+      } else {
+        this.checkText = '联网核验未通过：' + this.reasonText(st.lastCheckReason)
+      }
+    } else {
+      this.checkText = ''
+    }
+  },
+
+  reasonText(r) {
+    if (r === 'not_found') return '服务端无此码'
+    if (r === 'device_mismatch') return '设备不匹配'
+    if (r === 'product_mismatch') return '非本产品'
+    if (r === 'expired') return '已过期'
+    if (r === 'invalid_format') return '格式错误'
+    return r || ''
+  },
+
   goBack() {
     router.back()
+  },
+
+  openRedeem() {
+    router.push({ uri: 'pages/activation/redeem' })
   },
 
   openPurchase() {
@@ -112,12 +220,24 @@ export default {
   font-weight: bold;
   text-align: center;
 }
-.hint {
-  font-size: 24px;
-  line-height: 34px;
+.status {
   width: 160px;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: 14px;
+  box-sizing: border-box;
   margin-top: 12px;
   margin-bottom: 10px;
+}
+.st-t {
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: bold;
+}
+.st-d {
+  font-size: 24px;
+  line-height: 30px;
+  margin-top: 4px;
 }
 .card {
   width: 160px;
@@ -135,12 +255,6 @@ export default {
 .card-s {
   font-size: 24px;
   line-height: 34px;
-  margin-top: 6px;
-}
-.tip {
-  font-size: 24px;
-  line-height: 30px;
-  width: 160px;
   margin-top: 6px;
 }
 </style>
