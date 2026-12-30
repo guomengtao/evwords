@@ -70,11 +70,17 @@ var BR = {
     deleted: '削除しました', invalid: 'データが無効', emptyData: 'データが空です' }
 }
 
-function getBR(lang) { return BR[lang] || BR["zh-CN"] }
+function getBR(lang) { return BR[toFull(lang)] || BR["zh-CN"] }
 
 function readPref(cb) {
-  /* 本产品无多语言机制：恒按简体中文词表 */
-  cb("zh-CN")
+  /* 与 common/i18n.js 共用 wd_locale（四语：简体 / 繁體 / English / 日本語） */
+  try {
+    storage.get({
+      key: "wd_locale",
+      success: function (v) { if (typeof cb === "function") cb(v || "auto") },
+      fail: function () { if (typeof cb === "function") cb("auto") }
+    })
+  } catch (e) { if (typeof cb === "function") cb("auto") }
 }
 
 function toFull(l) {
@@ -89,7 +95,10 @@ function toFull(l) {
 function resolveLang(pref) {
   var p = String(pref || "auto")
   if (p !== "auto" && p !== "") return toFull(p)
-  return "zh-CN"
+  try {
+    var I18N = require("../common/i18n.js")
+    return toFull(I18N.resolveLang(p))
+  } catch (e) { return "zh-CN" }
 }
 
 function tpl(str, obj) {
