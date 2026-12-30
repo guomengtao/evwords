@@ -1,0 +1,287 @@
+<!-- 首页 —— 词书分组 + 单元列表。
+     2026-12-10 改版：原来只有一个大掌握率和「开始背诵」，看不到进度落在哪个单元；
+     现在按课表分组（七上 / 七下），组内逐单元列出，行内给背诵数与掌握条，
+     点行即进入该单元单独测试。设置收到右上角，错题库收到页脚。
+
+     ev-six 六位准则（总纲 §3.21）：字号只有 44/30/28/24 四档，24px 是绝对下限；
+     错题库入口在页脚、设置入口在页头右侧 —— 两个入口都不占列表高度。
+     顶部安全区实测 48、底部 46，满宽内容落在 y≥43 才不被胶囊弧切；
+     页面横向 padding 12px（内容宽 168px）；禁分隔符「·」；一行 ≤6P（7P 硬极限）。
+     列表必须 flex:1 + flex-direction: column 且不写死高度（写死高度的 scroll 一滚动就崩）。 -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <div class="top">
+      <div class="hd" style="background-color: {{ theme.cardLight }}">
+        <text class="hd-l" style="color: {{ theme.text }}">{{ product.nameZh }}</text>
+        <text class="hd-r" style="color: {{ theme.textSecondary }}" onclick="goSettings">设置</text>
+      </div>
+    </div>
+
+    <!-- 总掌握率：只留一行，多一行就把单元列表挤下去 -->
+    <text class="sum" style="color: {{ theme.textMuted }}">已掌握 {{ rate }}% 共{{ total }}词</text>
+
+    <scroll class="list" scroll-y="{{true}}">
+      <div for="{{ (idx, item) in rows }}">
+        <!-- 分组头：单词书名 + 该组总词数 -->
+        <div class="gh" if="{{ item.kind === 'g' }}" style="background-color: {{ theme.card }}">
+          <text class="gh-n" style="color: {{ theme.text }}">{{ item.name }}</text>
+          <text class="gh-c" style="color: {{ theme.textSecondary }}">{{ item.count }}词</text>
+        </div>
+        <!-- 单元行：单元号 + 已背词数 + 细掌握条 -->
+        <div class="ur" if="{{ item.kind === 'u' }}"
+             style="background-color: {{ theme.cardLight }}"
+             onclick="pickIdx(idx)">
+          <div class="ur-t">
+            <text class="ur-l" style="color: {{ theme.text }}">{{ item.name }}</text>
+            <text class="ur-r" style="color: {{ theme.textSecondary }}">已背{{ item.seen }}</text>
+          </div>
+          <div class="ur-b" style="background-color: {{ theme.card }}">
+            <div class="ur-f" style="width: {{ item.pct }}%; background-color: {{ theme.accent }}"></div>
+          </div>
+        </div>
+      </div>
+    </scroll>
+
+    <div class="ft">
+      <div class="btn" style="background-color: {{ theme.btnSecondary }}" onclick="goWrong">
+        <text class="btn-t" style="color: {{ theme.text }}">错题库 {{ wrongCount }}</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+}
+/* 胶囊屏上弧安全区：满宽标题条必须落在 y≥43，实测下移 48 才完整。 */
+.top {
+  height: 48px;
+  flex-shrink: 0;
+  margin-top: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.hd {
+  width: 100%;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+}
+.hd-l {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+  font-weight: bold;
+}
+.hd-r {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+}
+.sum {
+  flex-shrink: 0;
+  padding: 0 12px;
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+/* scroll 三段式（倒数日实测）：width 固定、flex:1、flex-direction: column，
+   三者缺一就会崩或只渲染第一行。 */
+.list {
+  width: 168px;
+  flex: 1;
+  margin-top: 6px;
+  flex-direction: column;
+}
+.gh {
+  width: 100%;
+  height: 34px;
+  border-radius: 10px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 10px;
+  margin-bottom: 4px;
+  margin-top: 4px;
+}
+.gh-n {
+  font-size: 28px;
+  line-height: 34px;
+  lines: 1;
+  font-weight: bold;
+}
+.gh-c {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+.ur {
+  width: 100%;
+  height: 46px;
+  border-radius: 12px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 10px;
+  margin-bottom: 4px;
+}
+.ur-t {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.ur-l {
+  font-size: 28px;
+  line-height: 32px;
+  lines: 1;
+  font-weight: bold;
+}
+.ur-r {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+.ur-b {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  margin-top: 4px;
+}
+.ur-f {
+  height: 4px;
+  border-radius: 2px;
+}
+.ft {
+  flex-shrink: 0;
+  padding: 0 12px 46px 12px;
+}
+.btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 22px;
+  justify-content: center;
+  align-items: center;
+}
+.btn-t {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+}
+</style>
+
+<script>
+import router from '@system.router'
+import theme from '../../data/theme.js'
+import product from '../../data/product.js'
+import store from '../../data/wordstore.js'
+
+export default {
+  data: {
+    product: product,
+    theme: {},
+    rate: 0,
+    total: 0,
+    wrongCount: 0,
+    rows: []
+  },
+
+  onInit() {
+    var self = this
+    theme.getTheme(function (t) {
+      self.theme = t
+    })
+    store.load(function () {
+      self.refresh()
+    })
+  },
+
+  // 从背诵页、结果页、错题库返回都要重算，否则刚背完的进度不更新
+  onShow() {
+    var self = this
+    theme.getTheme(function (t) {
+      self.theme = t
+    })
+    this.refresh()
+  },
+
+  refresh() {
+    var s = store.stats('all')
+    this.rate = s.rate
+    this.total = s.total
+    this.wrongCount = store.wrongCount()
+    this.build()
+  },
+
+  // 组头 + 单元行拍平成一个数组：Vela 模板不支持对象 for-in，
+  // 嵌套 for 在真机上也只渲染第一层，拍平最稳。
+  build() {
+    var books = store.bookList()
+    var out = []
+    // 单元词表预先按「书|单元」存到实例上：Vela 的 onclick 传参只可靠带字符串字段，
+    // 直接把 ids 数组挂在行对象上会丢，点击时再 store.unitIds 也可能拿到空数组。
+    if (!this._ids) this._ids = {}
+    for (var i = 0; i < books.length; i++) {
+      var b = books[i]
+      var bs = store.stats(b.key)
+      out.push({ kind: 'g', name: b.name, count: bs.total })
+      for (var j = 0; j < b.units.length; j++) {
+        var u = b.units[j]
+        var us = store.stats(b.key + '|' + u.k)
+        var uq = b.key + '|' + u.k
+        this._ids[uq] = store.unitIds(b.key, u.k)
+        out.push({
+          kind: 'u',
+          name: u.k,
+          bk: b.key,
+          unit: u.k,
+          uq: uq,
+          seen: us.seen,
+          pct: us.total ? Math.round((us.seen / us.total) * 100) : 0
+        })
+      }
+    }
+    this.rows = out
+  },
+
+  // 单元单独测试：只考这一节的词，长度按该节词数（不截断，否则「单独测试」名不副实）。
+  // 只传行号：Vela 的 onclick 传对象时字段会丢（实测 item.bk/unit/name 全变 undefined），
+  // 行号是纯数字，永远传得到，再由 rows[idx] 取回真实对象。
+  pickIdx(idx) {
+    var item = this.rows && this.rows[idx]
+    if (!item || item.kind !== 'u') return
+    var ids = (this._ids && this._ids[item.uq]) || []
+    if (!ids.length) ids = store.unitIds(item.bk, item.unit) || []
+    if (!ids.length) {
+      // 兜底：按单元号在两册里找同名单元
+      var books = store.bookList()
+      for (var i = 0; i < books.length && !ids.length; i++) {
+        for (var j = 0; j < books[i].units.length; j++) {
+          if (books[i].units[j].k === item.name) {
+            ids = store.unitIds(books[i].key, books[i].units[j].k) || []
+            break
+          }
+        }
+      }
+    }
+    store.startCustom(ids, item.name)
+    if (!ids.length) store.start(item.bk || store.cfg().range)
+    // 队列同时走路由参数带过去：Vela 上模块级会话与 storage 回调都不可靠（实测首帧卡「载入中」），
+    // params 是同步传递，背诵页拿到就能立刻渲染。
+    router.push({
+      uri: '/pages/study',
+      params: { ids: ids.join(','), lb: item.name || '' }
+    })
+  },
+
+  goSettings() {
+    router.push({ uri: 'pages/settings' })
+  },
+
+  goWrong() {
+    router.push({ uri: 'pages/wrong' })
+  }
+}
+</script>

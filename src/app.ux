@@ -1,0 +1,129 @@
+<script>
+/**
+ * 应用级入口 —— 保持极薄，只做一件「页面做不了」的事：接收手机同步器的词库报文。
+ *
+ * 为什么放在 app 级而不是页面级：
+ *   手机端下发词库时，手环可能停在首页、设置页或根本没有前台页面。铁律是「消息不丢」——
+ *   接收器必须挂在应用生命周期上，页面只负责读结果。
+ *
+ * 报文协议（与 Android 同步器一一对应，v1）：
+ *   请求                                 回包
+ *   {"action":"dict_ping"}               {"action":"dict_ping_r","ok":true,"v":1}
+ *   {"action":"dict_list"}               {"action":"dict_list_r","ok":true,"data":<summary>}
+ *   {"action":"dict_push","book":{...}}  {"action":"dict_push_r","ok":true,"key","words","units"}
+ *   {"action":"dict_remove","key":"g8a"} {"action":"dict_remove_r","ok":true,"key"}
+ *   失败统一 {"action":"<req>_r","ok":false,"reason":"..."}
+ *
+ * 回包必须回带 action：手机端是「发一条等一条」，多类报文共用同一通道，
+ * 没有 action 就没法把回包对上是哪次请求（课程表通道踩过这个坑）。
+ *
+ * 词库层逻辑的纯 node 自测见 tests/test-dictstore.js（不需模拟器）。
+ */
+import dictstore from './data/dictstore.js'
+
+var connect = null
+var ready = false
+
+function dlog(msg) {
+  console.log('[dict-sync] ' + msg)
+}
+
+function reply(payload) {
+  try {
+    if (!connect) return
+    // 官方口径：send 的 data 传对象，框架负责序列化；传字符串会双重转义
+    connect.send({ data: payload })
+  } catch (e) {
+    dlog('reply failed: ' + e)
+  }
+}
+
+function str(raw) {
+  if (typeof raw === 'string') return raw
+  try {
+    return JSON.stringify(raw || {})
+  } catch (e) {
+    return ''
+  }
+}
+
+function handle(raw) {
+  var msg = null
+  try {
+    msg = typeof raw === 'string' ? JSON.parse(raw) : raw
+  } catch (e) {
+    dlog('parse failed: ' + str(raw).substring(0, 80))
+    return
+  }
+  if (!msg || !msg.action) return
+  var action = String(msg.action)
+
+  if (action === 'dict_ping') {
+    reply({ action: 'dict_ping_r', ok: true, v: 1 })
+    return
+  }
+
+  if (action === 'dict_list') {
+    dictstore.init(function () {
+      reply({ action: 'dict_list_r', ok: true, data: dictstore.summary() })
+    })
+    return
+  }
+
+  if (action === 'dict_push') {
+    if (!msg.book) {
+      reply({ action: 'dict_push_r', ok: false, reason: '缺 book' })
+      return
+    }
+    dictstore.init(function () {
+      dictstore.upsertBook(msg.book, function (r) {
+        dlog('push ' + (r.key || '?') + ' ok=' + !!r.ok)
+        r.action = 'dict_push_r'
+        reply(r)
+      })
+    })
+    return
+  }
+
+  if (action === 'dict_remove') {
+    dictstore.init(function () {
+      dictstore.removeBook(msg.key, function (r) {
+        r.action = 'dict_remove_r'
+        reply(r)
+      })
+    })
+    return
+  }
+
+  // 同一通道被别的业务共用时会收到无关 action：记录但不回包，避免污染对方的应答匹配
+  dlog('ignore action=' + action)
+}
+
+function initReceiver() {
+  if (ready) return
+  try {
+    var interconnect = require('@system.interconnect')
+    connect = interconnect.instance()
+    connect.onmessage = function (data) {
+      var raw = data && data.data
+      if (raw === undefined || raw === null) return
+      handle(raw)
+    }
+    ready = true
+    dlog('receiver ready')
+  } catch (e) {
+    // 模拟器没有 interconnect 是正常现象，不能因此让应用起不来
+    dlog('interconnect unavailable: ' + e)
+  }
+}
+
+export default {
+  onCreate() {
+    initReceiver()
+  },
+  onDestroy() {
+    connect = null
+    ready = false
+  }
+}
+</script>

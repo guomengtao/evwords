@@ -1,0 +1,115 @@
+<!-- 欢迎页 —— 单屏静态，不是轮播。
+     （曾有人设想「每产品 3 屏」，实测课程表 welcome.ux 就是一屏静态：
+      产品名 + 副标 + 版本角标 + 一个进入按钮，没有任何 swiper。）
+
+     母版通用化的含义是「结构通用、文字带产品名」：
+       主标题 = product.nameZh（必须是具体产品名，禁止「欢迎使用本应用」这类无主语句
+                —— 装两个 EV 应用时分不清哪个是哪个）
+       副标题 = product.subtitle（可留空，留空则整行不渲染）
+       版本角标 = 自动取 versionName
+
+     进入方式：index.onShow 发现 tm_welcomed !== '1' 时 replace 到本页；
+     本页 onShow 立即写标记（先写后读，避免用户狂点返回造成反复跳转）。 -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <div class="mid">
+      <text class="title" style="color: {{ theme.text }}">{{ product.nameZh }}</text>
+      <text class="sub" if="{{ showSub }}" style="color: {{ theme.textSecondary }}">{{ product.subtitle }}</text>
+      <text class="ver" style="color: {{ theme.textMuted }}">v{{ versionName }}</text>
+    </div>
+
+    <div class="btm">
+      <div class="btn" style="background-color: {{ theme.accent }}" onclick="enter">
+        <text class="btn-t" style="color: {{ theme.bg }}">开始使用</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import storage from '@system.storage'
+import theme from '../../data/theme.js'
+import product from '../../data/product.js'
+import version from '../../data/version.js'
+
+const WELCOME_KEY = 'tm_welcomed'
+
+export default {
+  data: {
+    product: product,
+    theme: {},
+    versionName: version.versionName,
+    showSub: false
+  },
+
+  onInit() {
+    const self = this
+    this.showSub = !!(product.subtitle && product.subtitle.length)
+    theme.getTheme(function (t) {
+      self.theme = t
+    })
+  },
+
+  onShow() {
+    // 一进本页就落标记：即便用户直接退出，下次也不再打扰
+    storage.set({ key: WELCOME_KEY, value: '1' })
+  },
+
+  enter() {
+    // 用 replace 而不是 back：本页是被 index replace 进来的，栈里没有可回退的页面
+    router.replace({ uri: 'pages/index' })
+  }
+}
+</script>
+
+<style>
+.page {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mid {
+  flex: 1;
+  width: 168px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.title {
+  font-size: 44px;
+  line-height: 52px;
+  lines: 1;
+}
+.sub {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+  margin-top: 12px;
+}
+.ver {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+  margin-top: 6px;
+}
+
+.btm {
+  flex-shrink: 0;
+  /* 胶囊屏下弧从 y=394 起收窄；按钮底边压到 444 以内才不被切（原 20px 太贴边）。 */
+  margin-bottom: 46px;
+}
+.btn {
+  width: 140px;
+  height: 48px;
+  border-radius: 24px;
+  justify-content: center;
+  align-items: center;
+}
+.btn-t {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+}
+</style>

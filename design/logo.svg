@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 占位图标源文件（母版自带，产品化时必须替换）
+
+     按 ev/docs/design/02-icon.md 的母版参数绘制，只改「主图形」：
+       画布 1024×1024 透明底
+       底盘 直径 940（r=470，圆心 512,512）填 #131C33
+       识别环 r=448 描边 44，颜色 = 产品标识色
+       图形安全区 内切圆 r≈426，主图形不得超出
+       色数 1 底盘 + 1 标识色（占位不加点缀色）
+
+     主图形用「十字」而不放文字：规范禁止文字（倒计时数字除外），
+     且十字的剪影与现有四类（横向矩形块 / 圆中圆 / 方形提手 / 圆环+数字）都不重复。
+     标识色用低饱和蓝灰 #6C7A99，一眼能看出「这是占位、标识色还没定」。
+
+     导出：rsvg-convert -w 100 -h 100 design/logo.svg -o src/logo.png -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <circle cx="512" cy="512" r="470" fill="#131C33"/>
+  <circle cx="512" cy="512" r="448" fill="none" stroke="#6C7A99" stroke-width="44"/>
+  <rect x="482" y="162" width="60" height="700" fill="#6C7A99"/>
+  <rect x="162" y="482" width="700" height="60" fill="#6C7A99"/>
+</svg>

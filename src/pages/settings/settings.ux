@@ -1,0 +1,259 @@
+<!-- 设置页 —— 母版里唯一有真实功能的页面（主题切换）。
+     其余条目按 product.js 的 modules 开关决定是否出现：
+       代码常驻、入口开关 —— 这样「高级版（必带但默认隐藏）」不必以后重新铺页面，
+       把 modules.activation 改成 true 就能露出入口。
+
+     未接入的模块（feedback / donate / nickname / activation）点击时只给一句占位提示，
+     不假装能跳转 —— 死链比没有入口更让人困惑。
+     ev-six 整改（2026-12-10）：页头补右占位 30×30，标题 30→28px 居中。 -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <div class="top">
+      <!-- ev-six §5.2.1 页头三要素：左返回键 30×30 / 中标题 28px / 右占位 30×30。
+           缺右占位会让标题偏向返回键一侧（实测偏心 31px），占位是居中刚需。 -->
+      <div class="hd" style="background-color: {{ theme.cardLight }}">
+        <div class="hd-back" onclick="goBack">
+          <text class="hd-ic" style="color: {{ theme.text }}">&lt;</text>
+        </div>
+        <text class="hd-t" style="color: {{ theme.text }}" onclick="goBack">设置</text>
+        <div class="hd-ph"></div>
+      </div>
+    </div>
+
+    <scroll class="list" scroll-y="{{true}}">
+      <div for="{{ (idx, item) in items }}" class="row"
+           style="background-color: {{ theme.card }}"
+           onclick="tap(item)">
+        <text class="nm" style="color: {{ theme.text }}">{{ item.name }}</text>
+        <text class="val" if="{{ item.valueText }}" style="color: {{ theme.textSecondary }}">{{ item.valueText }}</text>
+      </div>
+    </scroll>
+
+    <text class="foot" style="color: {{ theme.textMuted }}">{{ product.nameZh }} v{{ versionName }}</text>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import prompt from '@system.prompt'
+import storage from '@system.storage'
+import theme from '../../data/theme.js'
+import product from '../../data/product.js'
+import version from '../../data/version.js'
+import store from '../../data/wordstore.js'
+
+const WELCOME_KEY = 'tm_welcomed'
+
+export default {
+  data: {
+    product: product,
+    theme: {},
+    versionName: version.versionName,
+    themeName: '',
+    wrongText: '',
+    items: []
+  },
+
+  onInit() {
+    const self = this
+    // 先读词库状态再刷主题：错词数来自 wordstore，未 load 就永远是 0
+    store.load(function () {
+      theme.getTheme(function (t) {
+        self.theme = t
+        self.themeName = t && t.name ? t.name : ''
+        self.build()
+      })
+    })
+  },
+
+  // 从主题页、错题库回来要重算（主题名与错词数都可能变）
+  onShow() {
+    const self = this
+    theme.getTheme(function (t) {
+      self.theme = t
+      self.themeName = t && t.name ? t.name : ''
+      self.build()
+    })
+  },
+
+  // 列表用数组渲染：Vela 模板不支持对象 for-in
+  build() {
+    const m = product.modules || {}
+    const out = []
+    out.push({ key: 'theme', name: '主题', valueText: this.themeName })
+    // 词库：只报导入册数量（内置课本是包内固件，不归用户管）。
+    // 值区 24px 字、144px 可用宽，最多 6 字 —— 所以只放「3本」，明细点开看。
+    const ds = store.dictSummary()
+    const dn = ds && ds.books ? ds.books.length : 0
+    out.push({ key: 'dict', name: '词库', valueText: dn > 0 ? dn + '本' : '未导入' })
+    // 错题库入口常驻：0 个错词也保留，否则用户找不到「错过的词在哪」
+    const wn = store.wrongCount()
+    this.wrongText = wn > 0 ? '错' + wn : '暂无'
+    out.push({ key: 'wrong', name: '错题库', valueText: this.wrongText })
+    if (m.welcome) out.push({ key: 'welcome', name: '欢迎页', valueText: '' })
+    if (m.activation) out.push({ key: 'activation', name: '高级版', valueText: '未激活' })
+    if (m.feedback) out.push({ key: 'feedback', name: '意见反馈', valueText: '' })
+    if (m.donate) out.push({ key: 'donate', name: '打赏支持', valueText: '' })
+    if (m.nickname) out.push({ key: 'nickname', name: '昵称', valueText: '' })
+    out.push({ key: 'about', name: '关于', valueText: 'v' + this.versionName })
+    this.items = out
+  },
+
+  tap(item) {
+    const key = item && item.key
+    if (!key) return
+    if (key === 'theme') {
+      router.push({ uri: 'pages/theme' })
+      return
+    }
+    if (key === 'wrong') {
+      router.push({ uri: 'pages/wrong' })
+      return
+    }
+    if (key === 'dict') {
+      // 词库明细：导入只走手机同步器（手环上没有文件选择器），这里只做「现在装了什么」的查询口
+      const ds = store.dictSummary()
+      const books = ds && ds.books ? ds.books : []
+      if (!books.length) {
+        prompt.showToast({ message: '用手机同步器导入课本', duration: 2500 })
+        return
+      }
+      var parts = []
+      for (var i = 0; i < books.length && parts.length < 3; i++) {
+        parts.push(books[i].name + books[i].words)
+      }
+      prompt.showToast({ message: parts.join(' ') + '词', duration: 2500 })
+      return
+    }
+    if (key === 'welcome') {
+      // 重看欢迎页：先把标记清掉，否则欢迎页自身会写回 '1'（它 onShow 就写）
+      storageClearThen(function () {
+        router.push({ uri: 'pages/welcome' })
+      })
+      return
+    }
+    if (key === 'about') {
+      prompt.showToast({ message: product.nameZh + ' v' + this.versionName, duration: 2000 })
+      return
+    }
+    // 其余为占位模块：明确告诉用户「还没接」，不跳死链
+    prompt.showToast({ message: item.name + '尚未接入', duration: 1500 })
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+
+// 清欢迎标记：失败也继续跳，重看欢迎页本身没有副作用
+function storageClearThen(fn) {
+  storage.set({
+    key: WELCOME_KEY,
+    value: '0',
+    complete: function () {
+      fn()
+    }
+  })
+}
+</script>
+
+<style>
+.page {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+
+.top {
+  height: 48px;
+  flex-shrink: 0;
+  /* 胶囊屏安全区：Band9 192×490、圆角 R=96。满宽 160 的内容要整块落在屏内，
+     必须 dy=96-y ≤ sqrt(96²-80²)=53 → y ≥ 43，否则标题条上下角被圆弧切掉
+     （带壳截图一眼可见，裸屏图完全看不出）。故顶部下移到 48。 */
+  margin-top: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.hd {
+  width: 160px;
+  height: 48px;
+  border-radius: 24px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8px;
+}
+/* ev-six：返回键与右占位必须等宽 30×30，标题才居中。 */
+.hd-back {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+.hd-ph {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+/* 返回符号用文字而不是图标文件：母版不带 common/icons 资源，
+   少一个二进制依赖，复制到新项目也不会出现「图裂」。ASCII '<' 任何字体都有。 */
+.hd-ic {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+}
+.hd-t {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+  font-weight: bold;
+}
+
+/* ⚠️ scroll 必须 flex:1 + flex-direction: column，且不能写死高度。
+   在倒数日上验证过：写死高度的 scroll 一滚动就崩（vapp 进程退出），
+   缺 flex-direction: column 则只渲染第一行。两条都是真机踩出来的。 */
+.list {
+  width: 168px;
+  flex: 1;
+  margin-top: 8px;
+  flex-direction: column;
+}
+.row {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 6px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 12px;
+  flex-direction: row;
+  align-items: center;
+}
+/* ev-six：一行 ≤6P。标签 28px 的 2 个汉字占 56px，主题名 24px 每字 24px，
+   而 168 宽减左右各 12 的内距只有 144px 可用 —— 主题名一旦 4 字（96px）
+   就把「主题」的“题”挤掉（2026-11-06 实机截图可见「主 墨绿护眼」）。
+   双保险：① 主题名统一收到 3 字；② 标签不参与压缩，溢出只落在右侧值上。 */
+.nm {
+  flex: 1;
+  flex-shrink: 0;
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+}
+.val {
+  flex-shrink: 1;
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+
+.foot {
+  flex-shrink: 0;
+  /* 底部同理：下弧从 y=394 起收窄，满宽 168 只到 y≤440。原 14px 让脚注压在弧上。 */
+  margin-bottom: 46px;
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+</style>

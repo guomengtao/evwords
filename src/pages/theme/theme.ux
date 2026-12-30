@@ -1,0 +1,176 @@
+<!-- 主题选择页 —— 10 套配色，数据全部来自 src/data/theme.js（与课程表同源）。
+
+     结构沿用倒数日已验证的版本，三点是踩过坑后定下来的，不要「优化」掉：
+     1. .page 用 flex:1，不写 height:100%（Vela 里后者拿不到确定尺寸，整页空白）
+     2. .list 用 flex:1 + flex-direction: column，不写死高度
+        （写死高度的 scroll 一滚动就让 vapp 进程崩；缺 column 只显示第一行）
+     3. 每行文字色取 item.text（该主题自己的文字色），不能取当前主题的 theme.text
+        —— 否则切到「晨光白/暖阳米」时列表变成白字白底，看起来像底部多了两行空白
+
+     色块做成 bg + accent 双层：单个色点看不出深浅差异，双层能一眼分出深色/浅色主题。
+     ev-six 整改（2026-12-10）：页头补右占位 30×30，标题 30→28px，卡片右 padding 10→8。
+     2026-12-10 复核：本页字号已全在 44/28/24 档内，无禁符号，本轮不改业务逻辑。
+     （新页 result / wrong 复用本页页头三要素写法，配色仍取 theme.js 同一套值。） -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <div class="top">
+      <!-- ev-six §5.2.1 页头三要素：左返回键 30×30 / 中标题 28px / 右占位 30×30。 -->
+      <div class="hd" style="background-color: {{ theme.cardLight }}">
+        <div class="hd-back" onclick="goBack">
+          <text class="hd-ic" style="color: {{ theme.text }}">&lt;</text>
+        </div>
+        <text class="hd-t" style="color: {{ theme.text }}" onclick="goBack">主题</text>
+        <div class="hd-ph"></div>
+      </div>
+    </div>
+
+    <!-- 循环写法对齐设置页（同一应用内已验证可点）：for="{{ (idx, item) in xxx }}" + onclick="fn(item)"。
+         曾误以为是 <scroll> 或 data-key 的问题，实测都不是 —— 裸函数名 onclick="pick" 在该 SDK 上不触发。 -->
+    <div class="list">
+      <div for="{{ (idx, item) in themes }}" class="row"
+           style="background-color: {{ item.card }}; border: {{ item.key === cur ? 2 : 0 }}px solid {{ item.accent }}"
+           onclick="pick(item)">
+        <div class="sw" style="{{ item.swatch }}">
+          <div class="dot" style="{{ item.dot }}"></div>
+        </div>
+        <text class="nm" style="color: {{ item.text }}">{{ item.name }}</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import prompt from '@system.prompt'
+import theme from '../../data/theme.js'
+
+export default {
+  data: {
+    themes: [],
+    cur: 'blue',
+    theme: {}
+  },
+
+  onInit() {
+    const self = this
+    this.themes = theme.listThemes()
+    theme.getTheme(function (t, key) {
+      self.theme = t
+      self.cur = key
+    })
+  },
+
+  /* 点击回调：写法与设置页完全一致（onclick="pick(item)"），这是本应用内唯一实证能触发的形式。
+     重绘有坑（2026-11-06 实机逐一试过）：
+       self.theme = t   → 不重绘，storage 写了但界面不动；
+       self.setData(…)  → 直接把 vapp 打崩；
+       router.replace    → 本页替换本页，无声无效（md5 不变）。
+     所以「写完 storage 就退回上一页」：设置页与首页的 onShow 都会重新 getTheme，
+     返回瞬间颜色已经是对的。 */
+  pick(item) {
+    const key = item && item.key
+    // 点当前项直接返回：不重复写 storage，也不闪一下
+    if (!key || key === this.cur) return
+    theme.setTheme(key, function () {
+      prompt.showToast({ message: '已切换：' + (item.name || key) })
+      router.back()
+    })
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+.page {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+
+.top {
+  height: 48px;
+  flex-shrink: 0;
+  /* 胶囊屏安全区：满宽 160 的标题条必须落在 y≥43，见 settings.ux 同款推导。 */
+  margin-top: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.hd {
+  width: 160px;
+  height: 48px;
+  border-radius: 24px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8px;
+}
+/* ev-six：返回键与右占位必须等宽 30×30，标题才居中。 */
+.hd-back {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+.hd-ph {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.hd-ic {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+}
+.hd-t {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+  font-weight: bold;
+}
+
+.list {
+  width: 168px;
+  flex: 1;
+  margin-top: 4px;
+  margin-bottom: 6px;
+  flex-direction: column;
+}
+.row {
+  width: 100%;
+  /* 10 行要塞进 y=[100,438] 这段有效高度（346px），每行含间距只能 34px：
+     行高 32 + 间距 2。原来 38+3=41 会让第 10 行「暖阳米」掉进下圆弧被切掉。 */
+  height: 32px;
+  margin-bottom: 2px;
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 12px;
+  flex-direction: row;
+  align-items: center;
+}
+.sw {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+}
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+}
+.nm {
+  flex: 1;
+  margin-left: 8px;
+  margin-right: 4px;
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+</style>

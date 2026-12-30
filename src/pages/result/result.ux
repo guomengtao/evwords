@@ -1,0 +1,270 @@
+<!-- 本轮成绩页 —— 一组背完立刻给结算，不再让「对 12 错 3」糊在背诵页里。
+     四项：评分（44px 唯一大数字）、评级、正确率、用时。评分口径见 wordstore.summary()：
+     85% 权重给正确率、15% 给速度，速度为 0 说明「每题超 25 秒」，也就是基本没想起来。
+
+     ev-six：字号 44/30/28/24 四档；顶部安全区 48、底部 46；横向 padding 12。 -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <div class="top">
+      <div class="hd" style="background-color: {{ theme.cardLight }}">
+        <div class="hd-back" onclick="goHome">
+          <text class="hd-ic" style="color: {{ theme.text }}">&lt;</text>
+        </div>
+        <text class="hd-t" style="color: {{ theme.text }}">本轮成绩</text>
+        <div class="hd-ph"></div>
+      </div>
+    </div>
+
+    <div class="mid">
+      <text class="score" style="color: {{ theme.accent }}">{{ score }}<text class="pt" style="color: {{ theme.textSecondary }}">分</text></text>
+      <text class="rating" style="color: {{ theme.text }}">{{ rating }}</text>
+      <div class="kv">
+        <text class="k" style="color: {{ theme.textMuted }}">正确</text>
+        <text class="v" style="color: {{ theme.accent }}">{{ right }}</text>
+        <text class="k" style="color: {{ theme.textMuted }}">错误</text>
+        <text class="v" style="color: {{ theme.deleteText }}">{{ wrong }}</text>
+      </div>
+      <text class="lbl" style="color: {{ theme.textSecondary }}">正确率 {{ acc }}% 用时{{ timeText }}</text>
+
+      <!-- 本轮最常错：只列前 3 个，错次降序。手环一屏放不下第四条，
+           且「最常错」本来就是看头部，列全反而稀释重点。 -->
+      <div class="errs" if="{{ errs.length > 0 }}">
+        <text class="err-h" style="color: {{ theme.textMuted }}">最常错</text>
+        <div for="{{ (i, w) in errs }}">
+          <div class="er" if="{{ i < 3 }}">
+            <text class="er-e" style="color: {{ theme.text }}">{{ w.e }}</text>
+            <text class="er-n" style="color: {{ theme.deleteText }}">错{{ w.n }}</text>
+          </div>
+        </div>
+      </div>
+      <text class="lbl" if="{{ errs.length === 0 }}" style="color: {{ theme.textSecondary }}">本轮全对</text>
+    </div>
+
+    <div class="ft">
+      <div class="row">
+        <div class="btn half" style="background-color: {{ theme.accent }}" onclick="again">
+          <text class="btn-t" style="color: {{ theme.bg }}">再来一组</text>
+        </div>
+        <div class="btn half" style="background-color: {{ theme.btnSecondary }}" onclick="goHome">
+          <text class="btn-t" style="color: {{ theme.text }}">首页</text>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+}
+.top {
+  height: 48px;
+  flex-shrink: 0;
+  margin-top: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.hd {
+  width: 160px;
+  height: 48px;
+  border-radius: 24px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8px;
+}
+.hd-back {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+.hd-ph {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.hd-ic {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+}
+.hd-t {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+  font-weight: bold;
+}
+.mid {
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  padding: 6px 12px 0 12px;
+}
+.score {
+  font-size: 44px;
+  line-height: 58px;
+  lines: 1;
+  font-weight: bold;
+}
+.pt {
+  font-size: 24px;
+  line-height: 30px;
+}
+.rating {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+  margin-top: 2px;
+}
+.lbl {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+  margin-top: 6px;
+}
+/* 对错并排：一行放「正确 12 / 错误 3」会超 6P，拆成四个格子恰好一屏宽 */
+.kv {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 8px;
+}
+.k {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+  margin-left: 8px;
+}
+.v {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+  margin-left: 4px;
+  font-weight: bold;
+}
+.ft {
+  flex-shrink: 0;
+  padding: 0 12px 46px 12px;
+}
+/* 错词列表：一行 34px，英文 24px + 右侧「错N」。
+   英文用 24px 而不是 28px —— 「grandfather」这类长词在 28px 会顶到右侧数字。 */
+.errs {
+  width: 100%;
+  margin-top: 6px;
+  flex-direction: column;
+}
+.err-h {
+  font-size: 24px;
+  line-height: 26px;
+  lines: 1;
+}
+.er {
+  width: 100%;
+  height: 32px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 2px;
+}
+.er-e {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+.er-n {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+.row {
+  flex-direction: row;
+  justify-content: space-between;
+}
+.btn {
+  height: 44px;
+  border-radius: 22px;
+  justify-content: center;
+  align-items: center;
+}
+.half {
+  width: 48%;
+}
+.btn-t {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+}
+</style>
+
+<script>
+import router from '@system.router'
+import theme from '../../data/theme.js'
+import store from '../../data/wordstore.js'
+
+export default {
+  data: {
+    theme: {},
+    score: 0,
+    rating: '',
+    label: '',
+    right: 0,
+    wrong: 0,
+    acc: 0,
+    errs: [],
+    timeText: ''
+  },
+
+  onInit() {
+    var self = this
+    theme.getTheme(function (t) {
+      self.theme = t
+    })
+    store.load(function () {
+      self.fill()
+    })
+  },
+
+  onShow() {
+    this.fill()
+  },
+
+  fill() {
+    var r = store.lastResult()
+    if (!r) return
+    this.score = r.score
+    this.rating = r.rating
+    this.label = r.label || '全部'
+    this.right = r.right
+    this.wrong = r.wrong
+    this.acc = r.acc
+    this.errs = r.errs || []
+    this.timeText = fmt(r.sec)
+  },
+
+  again() {
+    var n = store.restart()
+    if (n === 0) {
+      this.goHome()
+      return
+    }
+    router.replace({ uri: 'pages/study' })
+  },
+
+  goHome() {
+    router.replace({ uri: 'pages/index' })
+  }
+}
+
+// 秒 → 「48秒」/「2分10秒」：手环上一行 24px 只放得下 6 个字
+function fmt(sec) {
+  if (sec < 60) return sec + '秒'
+  var m = Math.floor(sec / 60)
+  var s = sec % 60
+  return s ? m + '分' + s + '秒' : m + '分'
+}
+</script>

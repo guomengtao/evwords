@@ -1,0 +1,22 @@
+# 依赖与构建产物
+node_modules/
+build/
+dist/
+*.rpk
+*.rpk.js
+../.temp_evwords/
+
+# 签名材料 —— 绝不入库
+sign/
+*.pem
+*.p12
+*.jks
+*.keystore
+
+# 截图：screenshots/ 下均为 281×820 带壳图并随附 ev-shot/1 provenance，随仓入库做发布素材。
+
+# 系统与 IDE
+.DS_Store
+.idea/
+.vscode/
+*.log

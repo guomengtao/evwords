@@ -1,0 +1,230 @@
+<!-- 错题库 —— 历史错过一次的词全部在这里，按错误次数降序。
+     行内两类信息一眼可分：英文 + 右侧「错N」，下一行中文与词性。
+     「经常错的题」不另开页：排序置顶 + 顶部常错计数（常错 = 错 ≥2 次）即为入口。
+     点任意一行 → 只考这一个词（startCustom），不掺新词；底部「重练前10个」拿排序前 10 开一轮。
+
+     ev-six：字号 28/24 两档（页内无 44 档大数字）；
+     顶部安全区 48、底部 46；横向 padding 12（内容宽 168）；
+     scroll 三段式 width + flex:1 + column，缺一个就只渲染首行或滚动崩溃。 -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <div class="top">
+      <div class="hd" style="background-color: {{ theme.cardLight }}">
+        <div class="hd-back" onclick="goBack">
+          <text class="hd-ic" style="color: {{ theme.text }}">&lt;</text>
+        </div>
+        <text class="hd-t" style="color: {{ theme.text }}">错题库</text>
+        <div class="hd-ph"></div>
+      </div>
+    </div>
+
+    <text class="sum" style="color: {{ theme.textMuted }}">错{{ total }}词 常错{{ hot }}词</text>
+
+    <div class="empty" if="{{ total === 0 }}">
+      <text class="e-t" style="color: {{ theme.textSecondary }}">还没有错词</text>
+      <text class="e-s" style="color: {{ theme.textMuted }}">答错的词会自动进来</text>
+    </div>
+
+    <scroll class="list" if="{{ total > 0 }}" scroll-y="{{true}}">
+      <div for="{{ (idx, item) in items }}" class="wr"
+           style="background-color: {{ theme.card }}"
+           onclick="drill(item)">
+        <div class="wr-t">
+          <text class="wr-en" style="color: {{ theme.text }}">{{ item.en }}</text>
+          <text class="wr-f" style="color: {{ theme.deleteText }}">错{{ item.fail }}</text>
+        </div>
+        <text class="wr-cn" style="color: {{ theme.textSecondary }}">{{ item.cn }} {{ item.pos }}</text>
+      </div>
+    </scroll>
+
+    <div class="ft" if="{{ total > 0 }}">
+      <div class="btn" style="background-color: {{ theme.accent }}" onclick="retrain">
+        <text class="btn-t" style="color: {{ theme.bg }}">重练前10个</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+}
+.top {
+  height: 48px;
+  flex-shrink: 0;
+  /* 胶囊屏上弧安全区：满宽标题条整块要落在 y≥43，实测 48 才不切角 */
+  margin-top: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.hd {
+  width: 160px;
+  height: 48px;
+  border-radius: 24px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8px;
+}
+.hd-back {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+.hd-ph {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.hd-ic {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+}
+.hd-t {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+  font-weight: bold;
+}
+.sum {
+  flex-shrink: 0;
+  padding: 6px 12px 0 12px;
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+.list {
+  width: 168px;
+  flex: 1;
+  margin-top: 6px;
+  flex-direction: column;
+}
+/* 行高 52：两行文字（28 + 24）刚好装下，再高就一屏只剩三四个词 */
+.wr {
+  width: 100%;
+  height: 52px;
+  border-radius: 12px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 10px;
+  margin-bottom: 4px;
+}
+.wr-t {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.wr-en {
+  font-size: 28px;
+  line-height: 32px;
+  lines: 1;
+  font-weight: bold;
+}
+.wr-f {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+}
+.wr-cn {
+  font-size: 24px;
+  line-height: 28px;
+  lines: 1;
+}
+.empty {
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.e-t {
+  font-size: 28px;
+  line-height: 36px;
+  lines: 1;
+}
+.e-s {
+  font-size: 24px;
+  line-height: 30px;
+  lines: 1;
+  margin-top: 4px;
+}
+.ft {
+  flex-shrink: 0;
+  padding: 0 12px 46px 12px;
+}
+.btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 22px;
+  justify-content: center;
+  align-items: center;
+}
+.btn-t {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+}
+</style>
+
+<script>
+import router from '@system.router'
+import theme from '../../data/theme.js'
+import store from '../../data/wordstore.js'
+
+export default {
+  data: {
+    theme: {},
+    items: [],
+    total: 0,
+    hot: 0
+  },
+
+  onInit() {
+    var self = this
+    theme.getTheme(function (t) {
+      self.theme = t
+    })
+    store.load(function () {
+      self.refresh()
+    })
+  },
+
+  // 从单词重练回来要重算（错次可能变了）
+  onShow() {
+    this.refresh()
+  },
+
+  refresh() {
+    var all = store.wrongWords()
+    // 只渲染前 40 条：192 宽的屏滚 40 行已经够长，再多滚动手感明显变差
+    this.items = all.slice(0, 40)
+    this.total = all.length
+    this.hot = store.hotWrongCount()
+  },
+
+  // 单点重练：只考这一个词，答对两次才算过，不进单元队列
+  drill(item) {
+    store.startCustom([item.id], item.en)
+    router.push({ uri: 'pages/study' })
+  },
+
+  // 常错优先重练：排序后前 10 个直接开一轮
+  retrain() {
+    var all = store.wrongWords()
+    if (!all.length) return
+    var ids = []
+    for (var i = 0; i < all.length && i < 10; i++) ids.push(all[i].id)
+    store.startCustom(ids, '错词重练')
+    router.push({ uri: 'pages/study' })
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>

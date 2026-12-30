@@ -1,0 +1,19 @@
+{
+  "name": "evwords",
+  "version": "1.0.2",
+  "private": true,
+  "description": "Ev单词卡 · 小米手环快应用：初中英语单词背诵（七年级上/下）",
+  "scripts": {
+    "clean": "rm -rf build dist ../.temp_evwords",
+    "start": "npm run clean && aiot start --watch",
+    "sync-version": "node scripts/sync-version.js",
+    "check-version": "node scripts/sync-version.js --check",
+    "bump": "node scripts/bump-version.js",
+    "prebuild": "node scripts/sync-version.js",
+    "build": "npm run clean && aiot build",
+    "prerelease": "node scripts/bump-version.js"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "^2.0.5"
+  }
+}

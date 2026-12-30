@@ -1,0 +1,278 @@
+<!-- 背诵页 —— 一屏一张卡，两个按钮。
+     默认「中文 → 英文」：先只给中文（含词性），用户自己回想，点卡片才揭晓英文与音标。
+     这样做是为了不让答案提前泄题 —— 手环屏幕小，答案一旦露出就失去自测意义。
+
+     ev-six 六位准则（总纲 §3.21）：字号只有 44/30/28/24 四档，24px 是绝对下限；
+     页面横向 padding 12px；禁分隔符「·」；一行 ≤6P（7P 硬极限）；
+     底部下弧从 y=394 起收窄，按钮区留 46px 才不切。
+     2026-12-10 改版：本轮结束不再原地显示「本轮完成」，改为跳转 result 页
+     给时长/正确率/评分；错词自动进错题库，本页不再承诺「错词下轮还会出现」。 -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <!-- 顶部同样下移 48 避开胶囊上弧，否则「1 / 274」会被切成一个残字。 -->
+    <div class="top">
+      <div class="hd" style="background-color: {{ theme.cardLight }}">
+        <text class="hd-l" style="color: {{ theme.textSecondary }}">{{ no }} / {{ total }}</text>
+        <text class="hd-r" style="color: {{ theme.textMuted }}">对{{ right }} 错{{ wrong }}</text>
+      </div>
+    </div>
+
+    <!-- 进行中 -->
+    <div class="card" if="{{ !finished }}" onclick="showAnswer">
+      <text class="cn" if="{{ loading }}" style="color: {{ theme.textMuted }}">载入中</text>
+      <text class="cn" if="{{ !loading }}" style="color: {{ theme.text }}">{{ cn }}</text>
+      <text class="pos" if="{{ !loading }}" style="color: {{ theme.textMuted }}">{{ pos }}</text>
+
+      <div class="ans" if="{{ !loading && revealed }}">
+        <text class="en" style="color: {{ theme.accent }}">{{ en }}</text>
+        <text class="ip" if="{{ hasIpa }}" style="color: {{ theme.textSecondary }}">{{ ip }}</text>
+      </div>
+      <text class="tap" if="{{ !loading && !revealed }}" style="color: {{ theme.textMuted }}">点击看答案</text>
+    </div>
+
+    <!-- 本轮完成 -->
+    <div class="card" if="{{ finished }}">
+      <text class="cn" style="color: {{ theme.text }}">本轮完成</text>
+      <text class="pos" style="color: {{ theme.textSecondary }}">对 {{ right }} 错 {{ wrong }}</text>
+      <text class="tap" style="color: {{ theme.textMuted }}">错词下轮还会出现</text>
+    </div>
+
+    <div class="ft">
+      <div class="row" if="{{ !finished && !revealed }}">
+        <div class="btn half" style="background-color: {{ theme.btnSecondary }}" onclick="markWrong">
+          <text class="btn-t" style="color: {{ theme.deleteText }}">不会</text>
+        </div>
+        <div class="btn half" style="background-color: {{ theme.cardLight }}" onclick="markRight">
+          <text class="btn-t" style="color: {{ theme.accent }}">会</text>
+        </div>
+      </div>
+
+      <div class="row" if="{{ !finished && revealed }}">
+        <div class="btn half" style="background-color: {{ theme.btnSecondary }}" onclick="markWrong">
+          <text class="btn-t" style="color: {{ theme.deleteText }}">没想起来</text>
+        </div>
+        <div class="btn half" style="background-color: {{ theme.accent }}" onclick="markRight">
+          <text class="btn-t" style="color: {{ theme.bg }}">认识</text>
+        </div>
+      </div>
+
+      <div class="btn full" if="{{ finished }}" style="background-color: {{ theme.accent }}" onclick="back">
+        <text class="btn-t" style="color: {{ theme.bg }}">完成</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+}
+/* 胶囊屏上弧安全区：满宽进度条下移 48，与首页同口径。 */
+.top {
+  height: 48px;
+  flex-shrink: 0;
+  margin-top: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.hd {
+  width: 100%;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+}
+.hd-l {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+}
+.hd-r {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+}
+.card {
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0 12px;
+}
+.cn {
+  font-size: 30px;
+  line-height: 40px;
+  font-weight: bold;
+  text-align: center;
+  lines: 2;
+}
+.pos {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+  margin-top: 4px;
+}
+.ans {
+  flex-direction: column;
+  align-items: center;
+  margin-top: 16px;
+}
+.en {
+  font-size: 30px;
+  line-height: 40px;
+  font-weight: bold;
+  text-align: center;
+  lines: 2;
+}
+.ip {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+  margin-top: 4px;
+}
+.tap {
+  font-size: 24px;
+  line-height: 34px;
+  lines: 1;
+  margin-top: 14px;
+}
+.ft {
+  padding: 0 12px 46px 12px;
+}
+.row {
+  flex-direction: row;
+  justify-content: space-between;
+}
+.btn {
+  height: 44px;
+  border-radius: 22px;
+  justify-content: center;
+  align-items: center;
+}
+.half {
+  width: 48%;
+}
+.full {
+  width: 100%;
+}
+.btn-t {
+  font-size: 28px;
+  line-height: 38px;
+  lines: 1;
+  font-weight: bold;
+}
+</style>
+
+<script>
+import router from '@system.router'
+import theme from '../../data/theme.js'
+import store from '../../data/wordstore.js'
+
+export default {
+  data: {
+    theme: {},
+    cn: '',
+    pos: '',
+    en: '',
+    ip: '',
+    hasIpa: false,
+    revealed: false,
+    no: 0,
+    total: 0,
+    right: 0,
+    wrong: 0,
+    finished: false,
+    // storage 回调是异步的，进页后有一小段数据未到位。默认 true，
+    // 否则首帧会闪一下「0 / 0 + 空白卡片」，看起来像坏了。
+    loading: true
+  },
+
+  onInit(params) {
+    var self = this
+    theme.getTheme(function (t) {
+      self.theme = t
+    })
+    // 单元单独测试 / 错词重练会把队列走路由参数带过来（同步可用，不依赖 storage 回调）。
+    // 没有 params 说明是整册轮次或从别处返回，沿用已有会话。
+    var p = params || {}
+    if (p.ids && !store.current()) {
+      store.startCustom(String(p.ids).split(','), p.lb || '')
+    }
+    // 已有会话先同步渲染一次：Vela 在异步回调里赋值偶发不触发重渲染。
+    if (store.current()) this.next()
+    store.load(function () {
+      store.restore(function () {
+        if (!store.current() && store.sessionInfo().total === 0) store.start(store.cfg().range)
+        self.next()
+        // 双保险：回调链跨多个 storage.get，末帧再补一次，避免首帧卡住
+        setTimeout(function () {
+          self.next()
+        }, 80)
+      })
+    })
+  },
+
+  next() {
+    var c = store.current()
+    if (!c) {
+      this.finish()
+      return
+    }
+    var w = c.w
+    this.cn = w.cn
+    this.pos = w.p || ''
+    this.en = w.e
+    this.ip = w.ip || ''
+    this.hasIpa = !!(w.ip && w.ip.length)
+    this.revealed = false
+    this.no = c.no
+    this.total = c.total
+    var info = store.sessionInfo()
+    this.right = info.right
+    this.wrong = info.wrong
+    this.finished = false
+    this.loading = false
+  },
+
+  showAnswer() {
+    if (this.finished || this.revealed) return
+    store.reveal()
+    this.revealed = true
+  },
+
+  markRight() {
+    this.commit(true)
+  },
+
+  markWrong() {
+    this.commit(false)
+  },
+
+  commit(ok) {
+    if (this.finished) return
+    var r = store.answer(ok)
+    this.right = r.right
+    this.wrong = r.wrong
+    if (r.done) {
+      this.finish()
+      return
+    }
+    this.next()
+  },
+
+  finish() {
+    this.finished = true
+    store.flush()
+    // 结算并跳结果页：replace 而不是 push，否则结果页按返回会退回一张空卡
+    store.summary()
+    router.replace({ uri: 'pages/result' })
+  },
+
+  back() {
+    store.flush()
+    router.back()
+  }
+}
+</script>
