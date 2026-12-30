@@ -43,6 +43,7 @@ import router from '@system.router'
 import storage from '@system.storage'
 import theme from '../../data/theme.js'
 import store from '../../data/wordstore.js'
+import auth from '../../data/auth.js'
 
 const LIST_KEY = 'wd_bk'
 const MAX = 5
@@ -70,15 +71,30 @@ export default {
   data: {
     theme: {},
     list: [],
-    msg: ''
+    msg: '',
+    _unlocked: false
   },
 
   onInit() {
-    this.loadTheme()
-    this.refresh()
+    this.guardPremium()
+  },
+
+  /* 高级版门控：备份仅对已激活用户开放（2026-12-30 用户裁定） */
+  guardPremium() {
+    var self = this
+    auth.load(function (st) {
+      if (!auth.isValid(st, Date.now())) {
+        router.replace({ uri: '/pages/activation' })
+        return
+      }
+      self._unlocked = true
+      self.loadTheme()
+      self.refresh()
+    })
   },
 
   onShow() {
+    if (!this._unlocked) return
     this.loadTheme()
     this.refresh()
   },
@@ -110,6 +126,7 @@ export default {
   },
 
   doBackup() {
+    if (!this._unlocked) return
     var self = this
     store.load(function () {
       store.flush(function () {
@@ -160,6 +177,7 @@ export default {
   },
 
   restore(idx) {
+    if (!this._unlocked) return
     var self = this
     storage.get({
       key: LIST_KEY,
@@ -194,6 +212,7 @@ export default {
   },
 
   removeAt(idx) {
+    if (!this._unlocked) return
     var self = this
     storage.get({
       key: LIST_KEY,

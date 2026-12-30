@@ -43,17 +43,40 @@
 import router from '@system.router'
 import prompt from '@system.prompt'
 import theme from '../../data/theme.js'
+import auth from '../../data/auth.js'
 
 export default {
   data: {
     themes: [],
     cur: 'blue',
-    theme: {}
+    theme: {},
+    _unlocked: false
   },
 
   onInit() {
+    this.guardPremium()
+  },
+
+  /* 高级版门控：主题切换仅对已激活用户开放（2026-12-30 用户裁定） */
+  guardPremium() {
     const self = this
-    this.themes = theme.listThemes()
+    auth.load(function (st) {
+      if (!auth.isValid(st, Date.now())) {
+        router.replace({ uri: '/pages/activation' })
+        return
+      }
+      self._unlocked = true
+      self.themes = theme.listThemes()
+      theme.getTheme(function (t, key) {
+        self.theme = t
+        self.cur = key
+      })
+    })
+  },
+
+  onShow() {
+    if (!this._unlocked) return
+    const self = this
     theme.getTheme(function (t, key) {
       self.theme = t
       self.cur = key
@@ -68,6 +91,7 @@ export default {
      所以「写完 storage 就退回上一页」：设置页与首页的 onShow 都会重新 getTheme，
      返回瞬间颜色已经是对的。 */
   pick(item) {
+    if (!this._unlocked) return
     const key = item && item.key
     // 点当前项直接返回：不重复写 storage，也不闪一下
     if (!key || key === this.cur) return
