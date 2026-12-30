@@ -69,11 +69,12 @@ npm run prerelease     # = bump；正式包用 aiot release --enable-jsc
 ## 已知边界
 
 - **仅适配手环 9 胶囊屏**（192×490）。9 Pro 方屏、10 / 10 Pro、11、圆屏 S4 等机型未逐一适配排版；发布器里其余 15 个渠道先备稿，未适配机型不发。
-- 高级版（激活页）未启用：`modules.activation=false`，无激活页与付费标识。
-- 昵称输入、反馈、打赏均未启用。
+- 高级版（产品 ID 05，2026-12-30 启用）：`modules.activation=true`，含激活页/购买二维码（pages/activation、pages/activation/purchase）、数据备份/恢复（pages/backup-restore）、打赏支持（pages/donate）；购买链接 https://ifdian.net/item/f4674daa040911f299bc52540083324c 。
+- 昵称输入、反馈未启用。
 
 ## 发布
 
 - 发布器：EV Publisher 产品 `evwords`（serial 005）。
 - 渠道包命名：`ev-v<版本>-<渠道码>.rpk`，GitHub Release 资产按此命名上传。
-- 图片素材：`screenshots/` 下 5 张 281×820 带壳图。
+- 图片素材：`screenshots/` 下 281×820 带壳图；发帖素材在 `post-assets/9/`。
+- 当前版本：1.0.3 / versionCode 4（Release v1.0.3）。

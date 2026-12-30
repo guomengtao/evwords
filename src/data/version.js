@@ -5,6 +5,6 @@
  * ⚠️ 不要手改下面两个值：跑 `npm run sync-version`（build 前会自动跑）。
  */
 module.exports = {
-  versionName: "1.0.2",
-  versionCode: 3
+  versionName: "1.0.3",
+  versionCode: 4
 }

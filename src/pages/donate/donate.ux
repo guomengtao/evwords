@@ -1,0 +1,154 @@
+<!-- Ev单词卡 打赏支持页（2026-12-30 高级版 05）
+     入口：设置页「打赏支持」行；与 Ev倒数日/Ev工具箱 同口径（微信 / 支付宝 / 爱发电）。 -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <div class="top">
+      <div class="hd" style="background-color: {{ theme.cardLight }}">
+        <div class="hd-back" onclick="goBack">
+          <text class="hd-ic" style="color: {{ theme.text }}">&lt;</text>
+        </div>
+        <text class="hd-t" style="color: {{ theme.text }}" onclick="goBack">打赏支持</text>
+        <div class="hd-ph"></div>
+      </div>
+    </div>
+
+    <scroll class="list" scroll-y="{{true}}">
+      <div for="{{ platforms }}" class="card" style="background-color: {{ theme.card }}">
+        <text class="nm" style="color: {{ $item.color }}">{{ $item.name }}</text>
+        <div class="qr-box">
+          <qrcode class="qr" value="{{ $item.url }}" style="color: #000000; background-color: #ffffff;"></qrcode>
+        </div>
+      </div>
+      <text class="tip" style="color: {{ theme.textSecondary }}">每一份支持都会用在后续更新上</text>
+      <text class="tip" style="color: {{ theme.textSecondary }}">谢谢你的支持</text>
+    </scroll>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import theme from '../../data/theme.js'
+
+const WECHAT_URL = 'wxp://f2f0i7FYfQ5xBhxQtXDwsQpkyGZLB7UsjrRjsrXn02Qx8NQHjn8WlZEnozT2BURX_JRy'
+const ALIPAY_URL = 'https://qr.alipay.com/fkx11582syvbdeymczggr3c'
+const AFDIAN_URL = 'https://ifdian.net/a/peipeijin/plan'
+
+export default {
+  data: {
+    theme: {},
+    platforms: [
+      { name: '微信', color: '#07C160', url: WECHAT_URL },
+      { name: '支付宝', color: '#1677FF', url: ALIPAY_URL },
+      { name: '爱发电', color: '#FF6B35', url: AFDIAN_URL }
+    ]
+  },
+
+  onInit() {
+    this.loadTheme()
+  },
+
+  onShow() {
+    this.loadTheme()
+  },
+
+  loadTheme() {
+    var self = this
+    theme.getTheme(function (t) {
+      self.theme = t
+    })
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+.page {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 16px 12px 16px;
+  box-sizing: border-box;
+}
+.top {
+  height: 48px;
+  flex-shrink: 0;
+  margin-top: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.hd {
+  width: 160px;
+  height: 48px;
+  border-radius: 24px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8px;
+}
+.hd-back {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+.hd-ph {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.hd-ic {
+  font-size: 28px;
+  line-height: 30px;
+  text-align: center;
+}
+.hd-t {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: bold;
+  text-align: center;
+}
+.list {
+  width: 160px;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 8px;
+}
+.card {
+  width: 160px;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  box-sizing: border-box;
+}
+.nm {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: bold;
+}
+.qr-box {
+  width: 104px;
+  height: 104px;
+  border-radius: 10px;
+  background-color: #ffffff;
+  justify-content: center;
+  align-items: center;
+  margin-top: 4px;
+}
+.qr {
+  width: 92px;
+  height: 92px;
+}
+.tip {
+  font-size: 24px;
+  line-height: 30px;
+  width: 160px;
+  margin-bottom: 4px;
+}
+</style>

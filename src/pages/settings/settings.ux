@@ -92,6 +92,7 @@ export default {
     out.push({ key: 'wrong', name: '错题库', valueText: this.wrongText })
     if (m.welcome) out.push({ key: 'welcome', name: '欢迎页', valueText: '' })
     if (m.activation) out.push({ key: 'activation', name: '高级版', valueText: '未激活' })
+    if (m.activation) out.push({ key: 'backup', name: '数据备份', valueText: '' })
     if (m.feedback) out.push({ key: 'feedback', name: '意见反馈', valueText: '' })
     if (m.donate) out.push({ key: 'donate', name: '打赏支持', valueText: '' })
     if (m.nickname) out.push({ key: 'nickname', name: '昵称', valueText: '' })
@@ -134,6 +135,18 @@ export default {
     }
     if (key === 'about') {
       prompt.showToast({ message: product.nameZh + ' v' + this.versionName, duration: 2000 })
+      return
+    }
+    if (key === 'activation') {
+      router.push({ uri: 'pages/activation/activation' })
+      return
+    }
+    if (key === 'backup') {
+      router.push({ uri: 'pages/backup-restore/backup-restore' })
+      return
+    }
+    if (key === 'donate') {
+      router.push({ uri: 'pages/donate/donate' })
       return
     }
     // 其余为占位模块：明确告诉用户「还没接」，不跳死链

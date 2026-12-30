@@ -13,11 +13,11 @@ module.exports = {
     // 必带
     themes: true,
     welcome: true,
-    // 高级版：母版尚无 activation 页，先关。开启前置是补激活页 + app-auth 开通商品。
-    activation: false,
+    // 高级版（产品 ID 05，2026-12-30 升级）：activation 页含购买链接与产品 ID，donate 为打赏支持页
+    activation: true,
     // 可选
     feedback: false,
-    donate: false,
+    donate: true,
     nickname: false
   }
 }

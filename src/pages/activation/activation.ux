@@ -1,0 +1,146 @@
+<!-- Ev单词卡 高级版激活页（2026-12-30 升级高级版 05 新增）
+     入口：设置页「高级版」行。状态卡 + 路径卡（购买兑换码 → 子页 show 二维码）。
+     字号只走四档：44 / 30 / 28 / 24。 -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <div class="top">
+      <div class="hd" style="background-color: {{ theme.cardLight }}">
+        <div class="hd-back" onclick="goBack">
+          <text class="hd-ic" style="color: {{ theme.text }}">&lt;</text>
+        </div>
+        <text class="hd-t" style="color: {{ theme.text }}" onclick="goBack">高级版</text>
+        <div class="hd-ph"></div>
+      </div>
+    </div>
+
+    <text class="hint" style="color: {{ theme.textSecondary }}">当前：标准版</text>
+
+    <div class="card" onclick="openPurchase" style="background-color: {{ theme.cardLight }}">
+      <text class="card-t" style="color: {{ theme.text }}">购买兑换码</text>
+      <text class="card-s" style="color: {{ theme.accent }}">手机扫码付</text>
+    </div>
+
+    <text class="tip" style="color: {{ theme.textMuted }}">激活方式见爱发电订单发货说明</text>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import theme from '../../data/theme.js'
+
+// 产品ID 05 · Ev单词卡 高级版（详见 ev/app-auth/docs/高级版购买链接与产品ID映射.md）
+const PRODUCT_ID = '05'
+const ACTIVATION_GO_URL = 'https://app-auth.gudq.com/go/evwords'
+
+export default {
+  data: {
+    productId: PRODUCT_ID,
+    activationGoUrl: ACTIVATION_GO_URL,
+    theme: {}
+  },
+
+  onInit() {
+    this.loadTheme()
+  },
+
+  onShow() {
+    this.loadTheme()
+  },
+
+  loadTheme() {
+    const self = this
+    theme.getTheme(function (t) {
+      self.theme = t
+    })
+  },
+
+  goBack() {
+    router.back()
+  },
+
+  openPurchase() {
+    router.push({ uri: 'pages/activation/purchase' })
+  }
+}
+</script>
+
+<style>
+.page {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+.top {
+  height: 48px;
+  flex-shrink: 0;
+  margin-top: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.hd {
+  width: 160px;
+  height: 48px;
+  border-radius: 24px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8px;
+}
+.hd-back {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+.hd-ph {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.hd-ic {
+  font-size: 28px;
+  line-height: 30px;
+  text-align: center;
+}
+.hd-t {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: bold;
+  text-align: center;
+}
+.hint {
+  font-size: 24px;
+  line-height: 34px;
+  width: 160px;
+  margin-top: 12px;
+  margin-bottom: 10px;
+}
+.card {
+  width: 160px;
+  flex-direction: column;
+  padding: 11px 10px;
+  border-radius: 14px;
+  box-sizing: border-box;
+  margin-bottom: 10px;
+}
+.card-t {
+  font-size: 28px;
+  line-height: 38px;
+  font-weight: bold;
+}
+.card-s {
+  font-size: 24px;
+  line-height: 34px;
+  margin-top: 6px;
+}
+.tip {
+  font-size: 24px;
+  line-height: 30px;
+  width: 160px;
+  margin-top: 6px;
+}
+</style>

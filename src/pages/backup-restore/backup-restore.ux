@@ -1,0 +1,333 @@
+<!-- Ev单词卡 数据备份/恢复页（2026-12-30 高级版 05）
+     入口：设置页「数据备份」行；高级版激活后可解锁的栏目之一。
+     备份范围：背诵进度 wd_s / 练习配置 wd_c / 上轮成绩 wd_r / 主题 tm_theme。
+     备份列表落 wd_bk（最多 5 份，本机存储）。 -->
+<template>
+  <div class="page" style="background-color: {{ theme.bg }}">
+    <div class="top">
+      <div class="hd" style="background-color: {{ theme.cardLight }}">
+        <div class="hd-back" onclick="goBack">
+          <text class="hd-ic" style="color: {{ theme.text }}">&lt;</text>
+        </div>
+        <text class="hd-t" style="color: {{ theme.text }}" onclick="goBack">数据备份</text>
+        <div class="hd-ph"></div>
+      </div>
+    </div>
+
+    <text class="msg" if="{{ msg }}" style="color: {{ theme.accent }}">{{ msg }}</text>
+
+    <scroll class="list" scroll-y="{{true}}">
+      <text class="empty" if="{{ list.length === 0 }}" style="color: {{ theme.textMuted }}">暂无备份</text>
+      <div for="{{ (idx, item) in list }}" class="card" style="background-color: {{ theme.card }}">
+        <text class="nm" style="color: {{ theme.text }}">{{ item.name }}</text>
+        <text class="meta" style="color: {{ theme.textSecondary }}">{{ item.info }}</text>
+        <div class="ops">
+          <div class="btn" onclick="restore($idx)" style="background-color: {{ theme.accent }}">
+            <text class="btn-t" style="color: #ffffff">恢复</text>
+          </div>
+          <div class="btn" onclick="removeAt($idx)" style="background-color: {{ theme.cardLight }}">
+            <text class="btn-t" style="color: {{ theme.text }}">删除</text>
+          </div>
+        </div>
+      </div>
+    </scroll>
+
+    <div class="create" onclick="doBackup" style="background-color: {{ theme.accent }}">
+      <text class="create-t" style="color: #ffffff">新建备份</text>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import storage from '@system.storage'
+import theme from '../../data/theme.js'
+import store from '../../data/wordstore.js'
+
+const LIST_KEY = 'wd_bk'
+const MAX = 5
+const DATA_KEYS = ['wd_s', 'wd_c', 'wd_r', 'tm_theme']
+
+function parseList(v) {
+  try {
+    var a = JSON.parse(v || '[]')
+    return Array.isArray(a) ? a : []
+  } catch (e) {
+    return []
+  }
+}
+
+function pad(n) {
+  return n < 10 ? '0' + n : '' + n
+}
+
+function stamp() {
+  var d = new Date()
+  return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
+}
+
+export default {
+  data: {
+    theme: {},
+    list: [],
+    msg: ''
+  },
+
+  onInit() {
+    this.loadTheme()
+    this.refresh()
+  },
+
+  onShow() {
+    this.loadTheme()
+    this.refresh()
+  },
+
+  loadTheme() {
+    var self = this
+    theme.getTheme(function (t) {
+      self.theme = t
+    })
+  },
+
+  refresh() {
+    var self = this
+    storage.get({
+      key: LIST_KEY,
+      success: function (v) {
+        var raw = parseList(v)
+        var out = []
+        for (var i = 0; i < raw.length; i++) {
+          var n = raw[i] && raw[i].keys ? Object.keys(raw[i].keys).length : 0
+          out.push({ name: (raw[i] && raw[i].name) || '', info: n + ' 项数据' })
+        }
+        self.list = out
+      },
+      fail: function () {
+        self.list = []
+      }
+    })
+  },
+
+  doBackup() {
+    var self = this
+    store.load(function () {
+      store.flush(function () {
+        var vals = {}
+        var left = DATA_KEYS.length
+        function step() {
+          left--
+          if (left > 0) return
+          storage.get({
+            key: LIST_KEY,
+            success: function (v) {
+              save(parseList(v))
+            },
+            fail: function () {
+              save([])
+            }
+          })
+        }
+        function save(arr) {
+          arr.unshift({ name: stamp(), keys: vals })
+          if (arr.length > MAX) arr = arr.slice(0, MAX)
+          storage.set({
+            key: LIST_KEY,
+            value: JSON.stringify(arr),
+            success: function () {
+              self.msg = '已备份'
+              self.refresh()
+            },
+            fail: function () {
+              self.msg = '备份失败'
+            }
+          })
+        }
+        for (var i = 0; i < DATA_KEYS.length; i++) {
+          storage.get({
+            key: DATA_KEYS[i],
+            success: function (v) {
+              vals[DATA_KEYS[i]] = v
+              step()
+            },
+            fail: function () {
+              step()
+            }
+          })
+        }
+      })
+    })
+  },
+
+  restore(idx) {
+    var self = this
+    storage.get({
+      key: LIST_KEY,
+      success: function (v) {
+        var arr = parseList(v)
+        var item = arr[idx]
+        if (!item || !item.keys) return
+        var keys = Object.keys(item.keys)
+        if (!keys.length) return
+        var left = keys.length
+        function fin() {
+          left--
+          if (left <= 0) {
+            self.msg = '已恢复，重开应用生效'
+            self.loadTheme()
+          }
+        }
+        for (var i = 0; i < keys.length; i++) {
+          storage.set({
+            key: keys[i],
+            value: item.keys[keys[i]],
+            success: function () {
+              fin()
+            },
+            fail: function () {
+              fin()
+            }
+          })
+        }
+      }
+    })
+  },
+
+  removeAt(idx) {
+    var self = this
+    storage.get({
+      key: LIST_KEY,
+      success: function (v) {
+        var arr = parseList(v)
+        arr.splice(idx, 1)
+        storage.set({
+          key: LIST_KEY,
+          value: JSON.stringify(arr),
+          success: function () {
+            self.msg = '已删除'
+            self.refresh()
+          }
+        })
+      }
+    })
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+.page {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 16px 12px 16px;
+  box-sizing: border-box;
+}
+.top {
+  height: 48px;
+  flex-shrink: 0;
+  margin-top: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.hd {
+  width: 160px;
+  height: 48px;
+  border-radius: 24px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8px;
+}
+.hd-back {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+.hd-ph {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.hd-ic {
+  font-size: 28px;
+  line-height: 30px;
+  text-align: center;
+}
+.hd-t {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: bold;
+  text-align: center;
+}
+.msg {
+  font-size: 24px;
+  line-height: 32px;
+  width: 160px;
+  margin-top: 6px;
+}
+.list {
+  width: 160px;
+  flex: 1;
+  flex-direction: column;
+}
+.empty {
+  font-size: 24px;
+  line-height: 32px;
+  margin-top: 8px;
+}
+.card {
+  width: 160px;
+  flex-direction: column;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-top: 8px;
+  box-sizing: border-box;
+}
+.nm {
+  font-size: 28px;
+  line-height: 34px;
+  color: #ffffff;
+}
+.meta {
+  font-size: 24px;
+  line-height: 30px;
+  margin-top: 2px;
+}
+.ops {
+  flex-direction: row;
+  margin-top: 8px;
+}
+.btn {
+  flex: 1;
+  height: 44px;
+  border-radius: 10px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 6px;
+}
+.btn-t {
+  font-size: 24px;
+  line-height: 30px;
+}
+.create {
+  width: 160px;
+  height: 48px;
+  border-radius: 24px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 10px;
+  flex-shrink: 0;
+}
+.create-t {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: bold;
+}
+</style>
